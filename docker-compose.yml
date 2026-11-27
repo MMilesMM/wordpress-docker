@@ -62,8 +62,14 @@ services:
         max-file: "3"
 
   wordpress:
-    image: ${WORDPRESS_IMAGE:-mmilesmm/wordpress-apache-php-fix:5.4.0}
+    image: ${WORDPRESS_IMAGE:-mmilesmm/wordpress-apache-php-fix:5.5.0}
     restart: unless-stopped
+    # Hard RAM cap: under overload only this container hits the OOM killer,
+    # not the host (and its database, mail server, other sites ...).
+    # memswap_limit = mem_limit: no swap for WordPress, the host's swap stays
+    # a reserve for the other services.
+    mem_limit: ${WP_MEM_LIMIT:-1536m}
+    memswap_limit: ${WP_MEM_LIMIT:-1536m}
     depends_on:
       db:
         condition: service_healthy
@@ -72,6 +78,8 @@ services:
     # Only what WordPress needs. The MariaDB root password is not passed in.
     environment:
       TZ: ${TZ:-Europe/Berlin}
+      # Max. parallel Apache/PHP workers (~60 MB each); keep it x 60 MB below WP_MEM_LIMIT.
+      APACHE_MAX_WORKERS: ${APACHE_MAX_WORKERS:-20}
       WORDPRESS_DB_HOST: db:3306
       WORDPRESS_DB_NAME: wordpress
       WORDPRESS_DB_USER: ${MYSQL_USER}
